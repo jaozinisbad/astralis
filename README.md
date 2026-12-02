@@ -162,3 +162,7 @@ Nunca envie `.env`, senhas, tokens, bancos locais ou URLs de banco com credencia
 No menu do servidor, escolha **Convidar para o servidor** e **Copiar link**. O endereço público abre a versão web do Astralis. Quem já estiver conectado entra automaticamente. Se for preciso entrar na conta, o convite continua no endereço e é usado logo após a autenticação. Quem já participa é levado ao servidor. No aplicativo Windows, também é possível colar o mesmo endereço em **Entrar com convite**.
 
 Os canais de tela dos servidores aproveitam as salas existentes para transmitir ou assistir sem solicitar acesso ao microfone. O som compartilhado acompanha a tela selecionada.
+
+## Licença
+
+O código do Astralis é distribuído sob a GNU General Public License, versão 3 (GPL-3.0-only). Consulte o [texto integral da licença](LICENSE).
