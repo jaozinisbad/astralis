@@ -35,14 +35,12 @@ mod direct_calls;
 mod guilds;
 mod ice;
 mod realtime;
-mod stream_rooms;
 
 struct AppState {
     db: PgPool,
     signing_key: EncodingKey,
     verification_key: DecodingKey,
     live: Mutex<realtime::Live>,
-    stream_rooms: Arc<stream_rooms::StreamRooms>,
     ice: Arc<ice::IceConfig>,
 }
 
@@ -261,7 +259,7 @@ async fn authenticate_socket(
         return Err("Token inválido.");
     }
     socket.join(realtime::user_room(claims.id));
-    realtime::register(&socket, &claims, &state);
+    realtime::register(&socket);
     socket.extensions.insert(claims);
     socket.on("enviar-dm", send_message);
     Ok(())
@@ -327,6 +325,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|s| s.parse().ok())
         .filter(|value| *value > 0)
         .unwrap_or(5);
+    let startup = std::time::Instant::now();
     let db = PgPoolOptions::new()
         .max_connections(max_connections)
         .idle_timeout(Duration::from_secs(30))
@@ -348,12 +347,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if secret.is_empty() {
         return Err("A chave JWT está vazia.".into());
     }
+    let database_ready = startup.elapsed();
     initialize_schema(&db).await?;
+    eprintln!("Inicialização do banco: conexão {:?}, esquema {:?}", database_ready, startup.elapsed() - database_ready);
     let state = Arc::new(AppState {
         db,
         signing_key: EncodingKey::from_secret(secret.as_bytes()),
         verification_key: DecodingKey::from_secret(secret.as_bytes()),
-        stream_rooms: Arc::new(stream_rooms::StreamRooms::default()),
         ice: Arc::new(ice::IceConfig::from_env()),
         live: Mutex::default(),
     });
@@ -414,11 +414,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn initialize_schema(db: &PgPool) -> Result<(), sqlx::Error> {
     let mut transaction = db.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
-        .bind(750021661103_i64)
-        .execute(&mut *transaction)
-        .await?;
-    sqlx::raw_sql(include_str!("schema.sql"))
+    sqlx::raw_sql(concat!(
+        "SELECT pg_advisory_xact_lock(750021661103);",
+        include_str!("schema.sql")
+    ))
         .execute(&mut *transaction)
         .await?;
     transaction.commit().await

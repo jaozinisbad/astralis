@@ -30,20 +30,20 @@ test('settings opens an accessible account view with all supported categories', 
   assert.equal(renderer.root.findByProps({ role: 'dialog' }).props['aria-modal'], 'true');
   assert.equal(renderer.root.findByType('h2').children[0], 'Minha conta');
   assert.equal(renderer.root.findAllByProps({ 'aria-current': 'page' }).length, 1);
-  assert.equal(renderer.root.findAllByType('nav')[0].findAllByType('button').length, 13);
+  assert.equal(renderer.root.findAllByType('nav')[0].findAllByType('button').length, 12);
   assert.equal(document.body.style.overflow, 'hidden');
 });
 test('settings search filters categories and reports an empty result', async () => {
   await render(); const input = renderer.root.findByProps({ type: 'search' });
-  await act(async () => input.props.onChange({ target: { value: 'voz' } }));
+  await act(async () => input.props.onChange({ target: { value: 'Chat' } }));
   assert.equal(renderer.root.findByType('nav').findAllByType('button').length, 1);
   await act(async () => input.props.onChange({ target: { value: 'abcdefgh' } }));
   assert.match(renderer.root.findByProps({ className: 'as-settings-search-empty' }).children[0], /Nenhuma/);
 });
 
-test('call settings opens directly at voice and video', async () => {
+test('retired voice settings open the account page', async () => {
   await render({ initialSection: 'voice' });
-  assert.equal(renderer.root.findByType('h2').children[0], 'Voz e vídeo');
+  assert.equal(renderer.root.findByType('h2').children[0], 'Minha conta');
 });
 test('appearance previews immediately and reset restores the saved theme', async () => {
   await render(); await navigate('Aparência');
@@ -54,20 +54,6 @@ test('appearance previews immediately and reset restores the saved theme', async
   await act(async () => button('Redefinir').props.onClick());
   assert.equal(document.documentElement.dataset.theme, 'dark');
   assert.equal(button('Salvar alterações'), undefined);
-});
-test('audio profile saves the existing audio contract and keeps settings open', async () => {
-  const callbacks = []; let closed = false;
-  await render({ onSalvarConfiguracao: (value) => callbacks.push(value), onFechar: () => { closed = true; } });
-  await navigate('Voz e vídeo');
-  const profiles = renderer.root.findAllByProps({ name: 'as-input-profile' });
-  await act(async () => profiles[1].props.onChange());
-  const sliders = renderer.root.findAllByProps({ type: 'range' });
-  await act(async () => sliders[0].props.onChange({ target: { value: '123' } }));
-  await act(async () => button('Salvar alterações').props.onClick());
-  const result = JSON.parse(saved.get('configuracoesAudio'));
-  assert.equal(result.volumeEntrada, 123); assert.equal(result.perfilEntrada, 'estudio'); assert.equal(result.supressaoRuido, 'desligada'); assert.equal(result.cancelamentoEco, false); assert.equal(result.ganhoAutomatico, false);
-  assert.deepEqual(callbacks, [result]); assert.equal(closed, false);
-  assert.match(JSON.stringify(renderer.toJSON()), /áudio do Discord fica sempre excluído/);
 });
 test('interface changes persist only with the save action and restore on reopen', async () => {
   await render(); await navigate('Chat');

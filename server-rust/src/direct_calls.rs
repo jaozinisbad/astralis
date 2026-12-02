@@ -360,7 +360,7 @@ async fn start(
     };
     {
         let live = lock(state);
-        if live.calls.is_busy(user.id) || externally_busy(state, io, &live, user.id) {
+        if live.calls.is_busy(user.id) || externally_busy(io, &live, user.id) {
             return Ok(failure("busy", "Encerre sua chamada atual antes de ligar."));
         }
     }
@@ -389,7 +389,7 @@ async fn start(
     }
     if [user.id, target]
         .iter()
-        .any(|id| live.calls.is_busy(*id) || externally_busy(state, io, &live, *id))
+        .any(|id| live.calls.is_busy(*id) || externally_busy(io, &live, *id))
     {
         return Ok(failure("busy", "Um de vocês já está em uma chamada."));
     }
@@ -485,7 +485,7 @@ async fn accept(
     {
         return Ok(failure("disconnected", "Um de vocês se desconectou."));
     }
-    if externally_busy(state, io, &live, caller_id) || externally_busy(state, io, &live, callee_id)
+    if externally_busy(io, &live, caller_id) || externally_busy(io, &live, callee_id)
     {
         live.calls.finish(io, id, "busy");
         return Ok(failure("busy", "Um de vocês já está em outra chamada."));
@@ -579,7 +579,7 @@ pub(crate) fn register(socket: &SocketRef) {
                             .and_then(Value::as_str)
                             .unwrap_or_default();
                         let mut live = lock(&state);
-                        if externally_busy(&state, &io, &live, user.id) {
+                        if externally_busy(&io, &live, user.id) {
                             Ok(failure("busy", "Encerre sua chamada atual."))
                         } else {
                             Ok(live.calls.resume(&io, &socket, user.id, id, token))

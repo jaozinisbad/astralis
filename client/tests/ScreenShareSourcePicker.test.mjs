@@ -29,7 +29,7 @@ afterEach(async () => {
   globalThis.window = previousWindow;
 });
 
-async function mount() {
+async function mount(contexto = 'room') {
   const selections = [];
   globalThis.window = { electronAPI: {
     listarFontesCompartilhamento: async () => [
@@ -39,7 +39,7 @@ async function mount() {
   } };
   await act(async () => {
     renderer = TestRenderer.create(React.createElement(Picker, {
-      onSelecionar: (value) => selections.push(value), onFechar() {},
+      contexto, onSelecionar: (value) => selections.push(value), onFechar() {},
     }));
   });
   return selections;
@@ -60,8 +60,8 @@ test('picker starts a new transmission at Full HD 60 fps with the internal budge
   assert.equal(button('Avançar').props.disabled, true, 'capture must require an explicit source');
   assert.equal(selections.length, 0);
   await choose('Tela 1', 'Telas');
-  assert.equal(renderer.root.findAllByType('select').length, 1);
-  assert.equal(renderer.root.findByType('select').props.value, '1080p');
+  assert.equal(renderer.root.findAllByType('select').length, 2);
+  assert.equal(renderer.root.findAllByType('select')[0].props.value, '1080p');
   assert.equal(renderer.root.findAllByType('input').filter((node) => node.props.type === 'checkbox').length, 2);
   const labels = renderer.root.findAllByType('label').map((node) => JSON.stringify(node.children.filter((child) => typeof child === 'string'))).join(' ');
   assert.doesNotMatch(labels, /Bitrate|Taxa de quadros|Não enviar o áudio do Discord/);
@@ -76,13 +76,13 @@ test('picker starts a new transmission at Full HD 60 fps with the internal budge
 });
 
 test('picker allows a lower resolution while keeping the automatic rate and Discord protection', async () => {
-  const selections = await mount();
+  const selections = await mount('call');
   await choose('Jogo');
-  await act(async () => renderer.root.findByType('select').props.onChange({ target: { value: '720p' } }));
+  await act(async () => renderer.root.findAllByType('select')[0].props.onChange({ target: { value: '720p' } }));
   await act(async () => button('Transmitir ao vivo').props.onClick());
   assert.equal(selections[0].resolution, '720p');
-  assert.equal(selections[0].fps, 60);
-  assert.equal(selections[0].bitrate, 16_000_000);
+  assert.equal(selections[0].fps, 30);
+  assert.equal(selections[0].bitrate, 4_000_000);
   assert.equal(selections[0].ignoreDiscordAudio, true);
   assert.equal(selections[0].fonteId, 'window:42:0');
   assert.equal(selections[0].modoCaptura, 'compatibilidade');
@@ -123,13 +123,13 @@ test('source and confirmation remain separate, and back preserves quality withou
   const selections = await mount();
   await choose('Jogo');
   assert.equal(selections.length, 0);
-  await act(async () => renderer.root.findByType('select').props.onChange({ target: { value: '720p' } }));
+  await act(async () => renderer.root.findAllByType('select')[0].props.onChange({ target: { value: '720p' } }));
   await act(async () => button('Voltar').props.onClick());
   assert.equal(renderer.root.findByProps({ 'aria-label': 'Compartilhar Jogo' }).props['aria-pressed'], true);
   await act(async () => button('Telas').props.onClick());
   assert.equal(button('Avançar').props.disabled, true, 'a hidden source cannot advance from another tab');
   await choose('Tela 1');
-  assert.equal(renderer.root.findByType('select').props.value, '720p');
+  assert.equal(renderer.root.findAllByType('select')[0].props.value, '720p');
   assert.equal(selections.length, 0);
   await act(async () => button('Transmitir ao vivo').props.onClick());
   assert.equal(selections[0].fonteId, 'screen:1:0');

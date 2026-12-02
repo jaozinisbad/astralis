@@ -5,11 +5,11 @@ import './ServerSettingsModal.css';
 
 const PERMISSOES = [
   ['gerenciar_servidor', 'Editar servidor', 'Alterar o nome, a descrição e as imagens do servidor.'],
-  ['gerenciar_canais', 'Gerenciar canais', 'Criar e apagar canais de texto e de voz.'],
+  ['gerenciar_canais', 'Gerenciar canais', 'Criar e apagar canais de texto e salas de tela.'],
   ['gerenciar_cargos', 'Gerenciar cargos', 'Criar cargos e atribuir permissões aos membros.'],
   ['gerenciar_membros', 'Gerenciar membros', 'Remover membros do servidor.'],
   ['banir_membros', 'Banir membros', 'Impedir que um membro entre novamente com um convite.'],
-  ['expulsar_call', 'Remover da chamada', 'Desconectar participantes dos canais de voz.'],
+  ['expulsar_call', 'Remover da sala', 'Desconectar participantes das salas de tela.'],
   ['gerenciar_mensagens', 'Gerenciar mensagens', 'Apagar mensagens de outros membros nos canais.'],
 ];
 const ABAS = [['overview', 'Visão geral'], ['roles', 'Cargos'], ['members', 'Membros']];

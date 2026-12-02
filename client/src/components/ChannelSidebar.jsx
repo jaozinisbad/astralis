@@ -1,3 +1,4 @@
+import { buildServerInviteUrl } from '../roomInvite.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import Avatar from './Avatar.jsx';
 import InviteServerModal from './InviteServerModal.jsx';
@@ -45,7 +46,7 @@ export default function ChannelSidebar({
   onSair,
   onAbrirPerfil,
   onAbrirConfiguracao,
-  canalDeVoz, // { id, nome } | null — canal de voz atualmente conectado
+  canalDeVoz, // { id, nome } | null — sala de tela atualmente conectado
   presencaVoz, // { canalId: [{ socketId, nome, avatarCor, avatarUrl, usuarioId }] } — de QUALQUER canal, mesmo sem estar nele
   vozEstado = {}, // { micMudo, audioMudo, compartilhandoTela }
   vozAcoes = {}, // { onAlternarMic, onAlternarAudio, onAlternarTela, onDesconectar }
@@ -84,6 +85,7 @@ export default function ChannelSidebar({
     };
   }, []);
   const canaisTexto = canais.filter((c) => c.tipo === 'texto');
+  const linkConvite = codigoConvite && buildServerInviteUrl(codigoConvite, import.meta.env.VITE_PUBLIC_WEB_URL);
   const canaisVoz = canais.filter((c) => c.tipo === 'voz');
   const podeGerenciarCanais = souDono || minhasPermissoes.gerenciar_canais;
   const podeExpulsarCall = souDono || minhasPermissoes.expulsar_call;
@@ -107,21 +109,21 @@ export default function ChannelSidebar({
     window.clearTimeout(feedbackTimerRef.current);
     try {
       if (window.electronAPI?.copiarTexto) {
-        await window.electronAPI.copiarTexto(codigoConvite);
+        await window.electronAPI.copiarTexto(linkConvite);
       } else if (navigator.clipboard?.writeText) {
         try {
-          await navigator.clipboard.writeText(codigoConvite);
+          await navigator.clipboard.writeText(linkConvite);
         } catch {
-          if (!copiarComSelecao(codigoConvite)) throw new Error('A área de transferência não aceitou o código.');
+          if (!copiarComSelecao(linkConvite)) throw new Error('A área de transferência não aceitou o link.');
         }
       } else {
-        if (!copiarComSelecao(codigoConvite)) throw new Error('A área de transferência não aceitou o código.');
+        if (!copiarComSelecao(linkConvite)) throw new Error('A área de transferência não aceitou o link.');
       }
-      setFeedbackConvite({ sucesso: true, mensagem: 'Código de convite copiado.' });
+      setFeedbackConvite({ sucesso: true, mensagem: 'Link de convite copiado.' });
       feedbackTimerRef.current = window.setTimeout(() => setFeedbackConvite(null), 6000);
     } catch (err) {
-      console.error('Não foi possível copiar o código de convite:', err);
-      setFeedbackConvite({ sucesso: false, mensagem: 'Não foi possível copiar. Selecione o código abaixo para copiá-lo manualmente.' });
+      console.error('Não foi possível copiar o link de convite:', err);
+      setFeedbackConvite({ sucesso: false, mensagem: 'Não foi possível copiar. Selecione o link abaixo para copiá-lo manualmente.' });
     } finally {
       setMenuServidorAberto(false);
     }
@@ -135,9 +137,9 @@ export default function ChannelSidebar({
         </button>
         {menuServidorAberto && <div className="sidebar-popover server-menu">
           {codigoConvite && <button type="button" onClick={() => { setConviteAberto(true); setMenuServidorAberto(false); }}><Icon nome="invite" />Convidar para o servidor</button>}
-          {codigoConvite && <button type="button" onClick={copiarCodigoConvite}><Icon nome="copy" />Copiar código de convite</button>}
+          {codigoConvite && <button type="button" onClick={copiarCodigoConvite}><Icon nome="copy" />Copiar link de convite</button>}
           {podeGerenciarCanais && <button type="button" onClick={() => { onCriarCanal('texto'); setMenuServidorAberto(false); }}><span className="menu-plus">+</span>Criar canal de texto</button>}
-          {podeGerenciarCanais && <button type="button" onClick={() => { onCriarCanal('voz'); setMenuServidorAberto(false); }}><span className="menu-plus">+</span>Criar canal de voz</button>}
+          {podeGerenciarCanais && <button type="button" onClick={() => { onCriarCanal('voz'); setMenuServidorAberto(false); }}><span className="menu-plus">+</span>Criar sala de tela</button>}
           {(souDono || minhasPermissoes.gerenciar_servidor) && <button type="button" onClick={() => { onAbrirServidorConfiguracao(); setMenuServidorAberto(false); }}><Icon nome="settings" />Configurações do servidor</button>}
           <div className="sidebar-popover__divider" />
           <button type="button" className="sidebar-popover__danger" onClick={() => { setMenuServidorAberto(false); if (window.confirm(souDono ? `Excluir "${servidorNome}"? Isso apaga todos os canais e mensagens.` : `Sair de "${servidorNome}"?`)) souDono ? onExcluirServidor() : onSairDoServidor(); }}><Icon nome={souDono ? 'trash' : 'logout'} />{souDono ? 'Excluir servidor' : 'Sair do servidor'}</button>
@@ -146,12 +148,12 @@ export default function ChannelSidebar({
 
       {feedbackConvite && <div role="status" aria-live="polite" className="sidebar-feedback" style={{ padding: '8px 12px', color: feedbackConvite.sucesso ? '#9be2c0' : '#ffb6a7', fontSize: 12 }}>
         <div>{feedbackConvite.mensagem}</div>
-        {!feedbackConvite.sucesso && <input aria-label="Código de convite para copiar manualmente" readOnly value={codigoConvite} onFocus={(event) => event.target.select()} style={{ width: '100%', marginTop: 6, color: '#fff', background: '#171b2b', border: '1px solid rgba(193,207,245,.25)', padding: 6, userSelect: 'all' }} />}
+        {!feedbackConvite.sucesso && <input aria-label="Link de convite para copiar manualmente" readOnly value={linkConvite} onFocus={(event) => event.target.select()} style={{ width: '100%', marginTop: 6, color: '#fff', background: '#171b2b', border: '1px solid rgba(193,207,245,.25)', padding: 6, userSelect: 'all' }} />}
       </div>}
 
       {conviteAberto && <InviteServerModal
         servidorNome={servidorNome}
-        codigoConvite={codigoConvite}
+        linkConvite={linkConvite}
         onFechar={() => setConviteAberto(false)}
       />}
 
@@ -189,9 +191,9 @@ export default function ChannelSidebar({
         ))}
 
         <div className="channel-group-label">
-          <span><span className="channel-group-label__chevron" aria-hidden="true">⌄</span>Canais de voz</span>
+          <span><span className="channel-group-label__chevron" aria-hidden="true">⌄</span>Salas de tela</span>
           {podeGerenciarCanais && (
-            <button type="button" className="channel-group-label__add" title="Criar canal de voz" onClick={() => onCriarCanal('voz')}>
+            <button type="button" className="channel-group-label__add" title="Criar sala de tela" onClick={() => onCriarCanal('voz')}>
               +
             </button>
           )}
@@ -203,7 +205,7 @@ export default function ChannelSidebar({
               <div
                 className={`channel-item${c.id === canalAtivoId ? ' active' : ''}`}
               >
-                <button type="button" className="channel-item__select" aria-label={`Abrir canal de voz ${c.nome}`} aria-current={c.id === canalAtivoId ? 'page' : undefined} onClick={() => onSelecionar(c)}>
+                <button type="button" className="channel-item__select" aria-label={`Abrir sala de tela ${c.nome}`} aria-current={c.id === canalAtivoId ? 'page' : undefined} onClick={() => onSelecionar(c)}>
                   <IconVoz />
                   <span className="channel-item__name">{c.nome}</span>
                   {listaPresenca.length > 0 && <span className="voz-contador-participantes" aria-label={`${listaPresenca.length} participantes`}>{listaPresenca.length}</span>}
@@ -255,7 +257,7 @@ export default function ChannelSidebar({
                           <button
                             type="button"
                             className="channel-item__apagar"
-                            title={`Expulsar ${p.nome} da call`}
+                            title={`Expulsar ${p.nome} da sala`}
                             onClick={() => onExpulsarDaCall(c.id, p.usuarioId)}
                           >
                             Remover
@@ -287,33 +289,11 @@ export default function ChannelSidebar({
         </button>
         {menuPerfilAberto && <div className="sidebar-popover profile-menu">
           <button type="button" onClick={() => { onAbrirPerfil(); setMenuPerfilAberto(false); }}><Icon nome="settings" />Personalizar perfil</button>
-          <button type="button" onClick={() => { onAbrirConfiguracao(); setMenuPerfilAberto(false); }}><Icon nome="audio" />Configurações de áudio</button>
+          <button type="button" onClick={() => { onAbrirConfiguracao(); setMenuPerfilAberto(false); }}><Icon nome="audio" />Configurações</button>
           <div className="sidebar-popover__divider" />
           <button type="button" className="sidebar-popover__danger" onClick={onSair}><Icon nome="logout" />Sair da conta</button>
         </div>}
 
-        <button
-          type="button"
-          className={`user-panel__icone${canalDeVoz && vozEstado.micMudo ? ' ativo' : ''}`}
-          onClick={vozAcoes.onAlternarMic}
-          disabled={!canalDeVoz || typeof vozAcoes.onAlternarMic !== 'function'}
-          aria-label={vozEstado.micMudo ? 'Ativar microfone' : 'Silenciar microfone'}
-          aria-pressed={Boolean(vozEstado.micMudo)}
-          title={canalDeVoz ? (vozEstado.micMudo ? 'Ativar microfone' : 'Mutar microfone') : 'Entre num canal de voz primeiro'}
-        >
-          <Icon nome="mic" muted={vozEstado.micMudo}/>
-        </button>
-        <button
-          type="button"
-          className={`user-panel__icone${canalDeVoz && vozEstado.audioMudo ? ' ativo' : ''}`}
-          onClick={vozAcoes.onAlternarAudio}
-          disabled={!canalDeVoz || typeof vozAcoes.onAlternarAudio !== 'function'}
-          aria-label={vozEstado.audioMudo ? 'Ativar áudio' : 'Desativar áudio'}
-          aria-pressed={Boolean(vozEstado.audioMudo)}
-          title={canalDeVoz ? (vozEstado.audioMudo ? 'Ativar áudio' : 'Silenciar áudio') : 'Entre num canal de voz primeiro'}
-        >
-          <Icon nome="audio" muted={vozEstado.audioMudo}/>
-        </button>
         <button type="button" className="user-panel__icone" onClick={onAbrirConfiguracao} title="Configurações de usuário" aria-label="Configurações de usuário"><Icon nome="settings" /></button>
       </div>
     </aside>

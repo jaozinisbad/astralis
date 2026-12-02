@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [1.9.2] - 2026-12-02
+
+- Transmissão nos canais do servidor ou por convite privado, com aceite e sem solicitar microfone. A área separada de salas foi removida.
+- Convites de servidor por link, com entrada após o login.
+- Envio de vídeo sob demanda, divisão do upload entre espectadores e diagnóstico com tráfego de vídeo medido.
+- Captura inicial nos canais em 720p a 30 FPS, com seleção de resolução e taxa de quadros.
+- Ajustes no áudio da tela, na troca de fonte, no encerramento da captura e na sinalização para grupos.
+
 ## [1.7.1] - 2026-11-04
 
 - Login ou cadastro obrigatório no aplicativo e na versão web, inclusive para convites de salas.

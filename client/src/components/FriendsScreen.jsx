@@ -122,7 +122,7 @@ export default function FriendsScreen({
                     <p id="friend-name-help">Use o nome exato. Se houver nomes iguais, peça o código no formato nome#123 ou #123.</p>
                   </form>
                   {meuUsuario?.id != null && <div className="social-friends__own-code"><span>Seu código de amizade</span><strong>{prefs.streamerMode ? 'Oculto no modo streamer' : `${meuUsuario.nome}#${meuUsuario.id}`}</strong><p>Compartilhe este código para receber pedidos.</p></div>}
-                  <div className="social-friends__invite-box"><SocialIcon name="friends" size={40} /><h2>Uma conversa só de vocês.</h2><p>Assim que o pedido for aceito, use o botão de telefone na lista ou na conversa. A transmissão fica dentro da chamada.</p></div>
+                  <div className="social-friends__invite-box"><SocialIcon name="friends" size={40} /><h2>Uma conversa só de vocês.</h2><p>Assim que o pedido for aceito, use o botão de telefone na lista ou na conversa. A outra pessoa pode atender para assistir à tela.</p></div>
                 </>
               )}
             </section>

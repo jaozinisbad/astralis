@@ -20,7 +20,7 @@ test('voice panel requires the server-confirmed connection before claiming voice
   for (const state of [{}, { conectando: false }, { connectionState: 'connecting' }, { connectionState: 'reconnecting' }]) {
     assert.equal(getStatus(state).id, 'connecting');
   }
-  assert.equal(getStatus({ connectionState: 'connected' }).label, 'Voz conectada');
+  assert.equal(getStatus({ connectionState: 'connected' }).label, 'Na sala');
   for (const state of [{ connectionState: 'disconnected' }, { connectionState: 'failed' }, { erro: 'Microfone bloqueado' }]) {
     assert.equal(getStatus(state).id, 'failed');
   }
@@ -37,9 +37,9 @@ test('persistent panel routes share, change source, stop, return and disconnect 
     assert.equal(renderer.root.findByProps({ 'aria-label': 'Compartilhar tela' }).props.disabled, true);
     act(() => renderer.update(render({ connectionState: 'connected' })));
     const click = label => act(() => renderer.root.findByProps({ 'aria-label': label }).props.onClick());
-    click('Compartilhar tela'); click('Voltar à chamada Jogatina / Órbita');
+    click('Compartilhar tela'); click('Voltar à sala Jogatina / Órbita');
     act(() => renderer.update(render({ connectionState: 'connected', compartilhandoTela: true })));
-    click('Trocar fonte de compartilhamento'); click('Parar compartilhamento de tela'); click('Desconectar da chamada');
+    click('Trocar fonte de compartilhamento'); click('Parar compartilhamento de tela'); click('Desconectar da sala');
     assert.deepEqual(events, ['onIniciarTela','onAbrirChamada','onTrocarFonte','onPararTela','onDesconectar']);
     act(() => renderer.update(render({ connectionState: 'connected', compartilhandoTela: true, compartilhamentoPendente: true })));
     assert.equal(renderer.root.findByProps({ 'aria-label': 'Trocar fonte de compartilhamento' }).props.disabled, true);
@@ -59,6 +59,6 @@ test('call stage uses real participants, watch controls and disabled sharing bef
     assert.equal(renderer.root.findByProps({ 'aria-label': 'Compartilhar sua tela' }).props.disabled, false);
     act(() => renderer.update(React.createElement(Stage, { ...props, connectionState: 'disconnected' })));
     assert.match(renderToStaticMarkup(React.createElement(Stage, { ...props, connectionState: 'disconnected' })), /voice-stage__connection--error/);
-    assert.equal(renderer.root.findByProps({ 'aria-label': 'Silenciar microfone' }).props.disabled, true);
+    assert.equal(renderer.root.findAllByProps({ 'aria-label': 'Silenciar microfone' }).length, 0);
   } finally { act(() => renderer?.unmount()); }
 });

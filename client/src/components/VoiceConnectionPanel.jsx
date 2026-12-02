@@ -14,10 +14,11 @@ export function VoicePanelIcon({ name, size = 19 }) {
 
 export function getVoicePanelStatus(state = {}) {
   const connection = state.connectionState;
-  if (connection === 'failed' || connection === 'disconnected') return { id: 'failed', label: 'Falha na conexão de voz' };
+  if (connection === 'partial') return { id: 'connected', label: 'Conexão parcial com a sala' };
+  if (connection === 'failed' || connection === 'disconnected') return { id: 'failed', label: 'Falha na conexão com a sala' };
   if (connection === 'connecting' || connection === 'reconnecting' || state.conectando) return { id: 'connecting', label: connection === 'reconnecting' ? 'Reconectando…' : 'Conectando…' };
-  if (state.erro) return { id: 'failed', label: 'Falha na conexão de voz' };
-  if (connection === 'connected') return { id: 'connected', label: 'Voz conectada' };
+  if (state.erro) return { id: 'failed', label: 'Falha na conexão com a sala' };
+  if (connection === 'connected') return { id: 'connected', label: 'Na sala' };
   return { id: 'connecting', label: 'Conectando…' };
 }
 
@@ -33,14 +34,14 @@ export default function VoiceConnectionPanel({ channel, state = {}, actions = {}
   const changeSource = actions.onTrocarFonte || actions.onIniciarTela;
   const errors = [...new Set([state.erro, state.avisoMicrofone, state.erroCompartilhamento].filter(Boolean))];
 
-  return <section className={`as-voice-panel as-voice-panel--${status.id}${active ? ' is-sharing' : ''}`} aria-label="Conexão de voz e transmissão">
+  return <section className={`as-voice-panel as-voice-panel--${status.id}${active ? ' is-sharing' : ''}`} aria-label="Sala de transmissão">
     <div className="as-voice-panel__connection">
       <span className="as-voice-panel__signal"><VoicePanelIcon name="signal"/></span>
-      <button type="button" className="as-voice-panel__location" onClick={actions.onAbrirChamada} disabled={typeof actions.onAbrirChamada !== 'function'} title={`Voltar à chamada: ${location}`} aria-label={`Voltar à chamada ${location}`}>
+      <button type="button" className="as-voice-panel__location" onClick={actions.onAbrirChamada} disabled={typeof actions.onAbrirChamada !== 'function'} title={`Voltar à sala: ${location}`} aria-label={`Voltar à sala ${location}`}>
         <strong role="status" aria-live="polite">{status.label}</strong>
         <span>{location}</span>
       </button>
-      <button type="button" className="as-voice-panel__disconnect" onClick={actions.onDesconectar} disabled={typeof actions.onDesconectar !== 'function'} title="Desconectar da chamada" aria-label="Desconectar da chamada"><VoicePanelIcon name="disconnect"/></button>
+      <button type="button" className="as-voice-panel__disconnect" onClick={actions.onDesconectar} disabled={typeof actions.onDesconectar !== 'function'} title="Desconectar da sala" aria-label="Desconectar da sala"><VoicePanelIcon name="disconnect"/></button>
     </div>
     <div className="as-voice-panel__share-actions">
       {active ? <>
@@ -48,7 +49,7 @@ export default function VoiceConnectionPanel({ channel, state = {}, actions = {}
           <VoicePanelIcon name="screen"/><span><strong>Ao vivo</strong><small>{pending ? 'Preparando…' : 'Trocar fonte'}</small></span>
         </button>
         <button type="button" className="as-voice-panel__stop" onClick={actions.onPararTela} disabled={typeof actions.onPararTela !== 'function'} title="Parar compartilhamento de tela" aria-label="Parar compartilhamento de tela"><VoicePanelIcon name="stop"/></button>
-      </> : <button type="button" className="as-voice-panel__share" onClick={actions.onIniciarTela} disabled={!canStart} title={status.id === 'connected' ? 'Compartilhar tela' : 'Aguarde a conexão de voz para compartilhar'} aria-label="Compartilhar tela"><VoicePanelIcon name="screen"/><span>{pending ? 'Preparando transmissão…' : 'Compartilhar tela'}</span></button>}
+      </> : <button type="button" className="as-voice-panel__share" onClick={actions.onIniciarTela} disabled={!canStart} title={status.id === 'connected' ? 'Compartilhar tela' : 'Aguarde a conexão com a sala para compartilhar'} aria-label="Compartilhar tela"><VoicePanelIcon name="screen"/><span>{pending ? 'Preparando transmissão…' : 'Compartilhar tela'}</span></button>}
     </div>
     {errors.map((error) => <p className="as-voice-panel__error" role="alert" key={error}>{error}</p>)}
   </section>;

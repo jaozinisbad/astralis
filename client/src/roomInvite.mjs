@@ -13,6 +13,20 @@ function publicHttpsOrigin(value) {
   }
 }
 
+export function buildServerInviteUrl(code, publicWebUrl, currentUrl = globalThis.location?.href) {
+  const url = new URL(publicHttpsOrigin(publicWebUrl) || publicHttpsOrigin(currentUrl) || CANONICAL_WEB_ORIGIN);
+  url.searchParams.set('invite', code);
+  return url.toString();
+}
+
+export function serverInviteCode(link) {
+  try {
+    const url = new URL(link);
+    if (url.protocol === 'https:') return url.searchParams.get('invite')?.trim() || null;
+  } catch {}
+  return null;
+}
+
 export function buildRoomInviteUrl(roomId, { accessCode, publicWebUrl, currentUrl = globalThis.location?.href } = {}) {
   if (typeof roomId !== 'string' || !roomId || /\s/u.test(roomId)) {
     throw new TypeError('A valid room ID is required.');

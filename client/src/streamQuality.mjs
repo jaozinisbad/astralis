@@ -10,7 +10,7 @@ export const DEFAULT_STREAM_QUALITY = Object.freeze({
 
 export const STREAM_QUALITY_OPTIONS = Object.freeze({
   resolutions: Object.freeze(['576p', '720p', '1080p']),
-  fps: Object.freeze([60]),
+  fps: Object.freeze([30, 60]),
   bitrates: Object.freeze([700_000, 2_000_000, 4_000_000, 8_000_000, 16_000_000]),
 });
 
@@ -25,8 +25,8 @@ export function resolveStreamQuality(settings = {}) {
   const resolution = STREAM_QUALITY_OPTIONS.resolutions.includes(requestedResolution)
     ? requestedResolution
     : DEFAULT_STREAM_QUALITY.resolution;
-  // Saved settings and older call sites must use the same 60 fps target.
-  const fps = DEFAULT_STREAM_QUALITY.fps;
+  const fps = STREAM_QUALITY_OPTIONS.fps.includes(Number(settings.fps))
+    ? Number(settings.fps) : DEFAULT_STREAM_QUALITY.fps;
   const bitrate = STREAM_QUALITY_OPTIONS.bitrates.includes(Number(settings.bitrate))
     ? Number(settings.bitrate)
     : DEFAULT_STREAM_QUALITY.bitrate;
@@ -65,7 +65,7 @@ export function getVideoEncodingParameters(settings = {}, viewerCount = 1) {
   const resolved = resolveStreamQuality(settings);
   const viewers = Math.max(1, Math.floor(Number(viewerCount) || 1));
   const maxBitrate = resolved.adaptiveQuality
-    ? Math.max(250_000, Math.floor(resolved.bitrate / viewers))
+    ? Math.max(1, Math.floor(resolved.bitrate / viewers))
     : resolved.bitrate;
 
   return {

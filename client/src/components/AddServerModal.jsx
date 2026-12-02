@@ -1,3 +1,4 @@
+import { serverInviteCode } from '../roomInvite.mjs';
 import React, { useState } from 'react';
 import { useDialogFocus } from '../useDialogFocus.mjs';
 
@@ -21,7 +22,9 @@ export default function AddServerModal({ onFechar, onCriar, onEntrar }) {
       if (modo === 'criar') {
         await onCriar(nome.trim());
       } else {
-        await onEntrar(codigo.trim());
+        const convite = serverInviteCode(codigo.trim());
+        if (!convite) throw new Error('Cole o link de convite do servidor.');
+        await onEntrar(convite);
       }
       onFechar();
     } catch (err) {
@@ -68,8 +71,8 @@ export default function AddServerModal({ onFechar, onCriar, onEntrar }) {
         ) : (
           <input
             autoFocus
-            placeholder="Código de convite"
-            aria-label="Código de convite"
+            placeholder="Link de convite"
+            aria-label="Link de convite"
             value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
             className="modal-input"

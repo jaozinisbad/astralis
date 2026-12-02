@@ -35,8 +35,7 @@ function ParticipantTile({ participant, compact, local, live, stream, selected, 
     className={`voice-participant${local ? ' voice-participant--local' : ''}${compact ? ' voice-participant--compact' : ''}`}
     data-participant-socket={participant.socketId}>
     <div className="voice-participant__center"><Avatar nome={name} avatarUrl={participant.avatarUrl} avatarCor={participant.avatarCor || 'var(--as-accent, #9270f4)'} tamanho={compact ? 'md' : 'xl'} /></div>
-    <div className="voice-participant__meta"><strong className="voice-participant__name">{name}{local && <small> (você)</small>}</strong><span className="voice-participant__status">{local ? status : 'Na chamada'}</span></div>
-    {local && (micMudo || audioMudo) && <span className="voice-participant__muted" title={audioMudo ? 'Áudio desativado' : 'Microfone silenciado'}><CallIcon name={audioMudo ? 'headphonesOff' : 'micOff'} size={18} /></span>}
+    <div className="voice-participant__meta"><strong className="voice-participant__name">{name}{local && <small> (você)</small>}</strong><span className="voice-participant__status">{local ? status : 'Na sala'}</span></div>
     {live && <button type="button" className={`voice-participant__watch${selected ? ' voice-participant__watch--active' : ''}`} onClick={open} aria-label={`${selected ? 'Fechar transmissão de' : 'Assistir transmissão de'} ${name}`}><span className="voice-live-badge">AO VIVO</span><span>{selected ? 'Assistindo' : local ? 'Ver sua tela' : 'Assistir'}</span></button>}
   </VoiceStreamPreview>;
 }
@@ -71,14 +70,14 @@ export default function VoiceCallStage({ canal, participantes, socketId, peersRe
     return <ParticipantTile key={participant.socketId} participant={participant} compact={compact} local={local}
       live={local ? compartilhandoTela : Boolean(streamFor(participant))}
       stream={streamFor(participant)} selected={telaSelecionadaId === participant.socketId}
-      status={connection.id !== 'connected' ? status : audioMudo ? 'Áudio desativado' : micMudo ? 'Microfone silenciado' : 'Na chamada'}
+      status={connection.id !== 'connected' ? status : 'Na sala'}
       micMudo={micMudo} audioMudo={audioMudo} onSelect={onSelecionarTela} />;
   }
   const liveTiles = canal.direta ? [] : participantes.filter((participant) => streamFor(participant));
-  return <section className={`content voice-call-panel voice-call-panel--active voice-stage${streamSelecionada ? ' voice-stage--watching' : ''}`} aria-label={`Chamada de voz ${canal.nome}`}>
+  return <section className={`content voice-call-panel voice-call-panel--active voice-stage${streamSelecionada ? ' voice-stage--watching' : ''}`} aria-label={`Sala de tela ${canal.nome}`}>
     <header className="voice-stage__header"><CallIcon name="voice" size={22} /><h1>{canal.nome}</h1><span className="voice-stage__header-divider" /><span className="voice-stage__people">{participantes.length} {participantes.length === 1 ? 'participante' : 'participantes'}</span>{onAbrirConversa && <button type="button" className="voice-stage__back" onClick={onAbrirConversa}>Ver conversa</button>}{streamSelecionada && <button type="button" className="voice-stage__back" onClick={onFecharTela}>Voltar aos participantes</button>}</header>
     <div className="voice-stage__body">
-      <div className={`voice-stage__connection${connection.id === 'failed' ? ' voice-stage__connection--error' : connection.id === 'connecting' ? ' voice-stage__connection--pending' : ''}`} role={erro ? 'alert' : 'status'}><span />{status}{erro && onAbrirConfiguracoes && <button type="button" onClick={onAbrirConfiguracoes}>Configurações de voz</button>}</div>
+      <div className={`voice-stage__connection${connection.id === 'failed' ? ' voice-stage__connection--error' : connection.id === 'connecting' ? ' voice-stage__connection--pending' : ''}`} role={erro ? 'alert' : 'status'}><span />{status}</div>
       {peersRef && <VoiceCallDiagnostics peersRef={peersRef} stream={streamSelecionada || streamLocal}
         selectedId={telaSelecionadaId} local={telaLocalSelecionada || !streamSelecionada} />}
       {erro && <p className="voice-stage__error" role="alert">{erro}</p>}
@@ -92,11 +91,11 @@ export default function VoiceCallStage({ canal, participantes, socketId, peersRe
             {!telaLocalSelecionada && <><label className="voice-stage__volume"><span>Volume {Math.round(volumesTelas[telaSelecionadaId] ?? 100)}%</span><input type="range" min="0" max="100" step="1" value={volumesTelas[telaSelecionadaId] ?? 100} aria-label={`Volume da transmissão de ${participanteSelecionado?.nome || 'Alguém'}`} onChange={(event) => onVolumeTela(telaSelecionadaId, event.target.valueAsNumber)} /></label><button type="button" onClick={() => onMutarTela(telaSelecionadaId)} aria-label={telasMutadas.has(telaSelecionadaId) ? 'Ativar o áudio dessa tela' : 'Mutar o áudio dessa tela'}>{telasMutadas.has(telaSelecionadaId) ? 'Ativar som' : 'Silenciar'}</button></>}
             <button type="button" onClick={onTelaCheia} title={emTelaCheia ? 'Sair da tela cheia' : 'Abrir a transmissão em tela cheia'} aria-label={emTelaCheia ? 'Sair da tela cheia' : 'Abrir a transmissão em tela cheia'}><CallIcon name="expand" size={18} /></button>
             {onMinimizarTela && <button type="button" onClick={onMinimizarTela} aria-label="Minimizar transmissão" title="Minimizar transmissão"><CallIcon name="minimize" size={18} /></button>}
-            <button type="button" onClick={onFecharTela} title="Fechar a transmissão sem sair da chamada" aria-label="Fechar transmissão"><CallIcon name="close" size={18} /></button>
+            <button type="button" onClick={onFecharTela} title="Fechar a transmissão sem sair da sala" aria-label="Fechar transmissão"><CallIcon name="close" size={18} /></button>
           </div>
         </div>
-        {!canal.direta && <div className="voice-stage__filmstrip" aria-label="Participantes da chamada">{participantes.map((participant) => participantTile(participant, true))}</div>}
-      </div> : <div className={`voice-stage__grid${canal.direta ? '' : ' voice-stage__grid--server'}${participantes.length + liveTiles.length === 1 ? ' voice-stage__grid--alone' : ''}`} aria-label="Participantes da chamada">
+        {!canal.direta && <div className="voice-stage__filmstrip" aria-label="Participantes da sala">{participantes.map((participant) => participantTile(participant, true))}</div>}
+      </div> : <div className={`voice-stage__grid${canal.direta ? '' : ' voice-stage__grid--server'}${participantes.length + liveTiles.length === 1 ? ' voice-stage__grid--alone' : ''}`} aria-label="Participantes da sala">
         {liveTiles.map((participant) => <button key={`stream-${participant.socketId}`} type="button" className="voice-stage__live-tile"
           onClick={() => onSelecionarTela(participant.socketId)} aria-label={`Ampliar tela de ${participant.nome}`}>
           <VoiceStreamVideo stream={streamFor(participant)} />
@@ -107,20 +106,16 @@ export default function VoiceCallStage({ canal, participantes, socketId, peersRe
       </div>}
     </div>
     <footer className="voice-stage__footer">
-      <div className="voice-stage__controls" aria-label="Controles da chamada">
-        <button type="button" className={`voice-stage__control${micMudo ? ' voice-stage__control--off' : ''}`} disabled={connection.id !== 'connected'} onClick={onAlternarMic} title={micMudo ? 'Ativar microfone' : 'Silenciar microfone'} aria-label={micMudo ? 'Ativar microfone' : 'Silenciar microfone'} aria-pressed={micMudo}><CallIcon name={micMudo ? 'micOff' : 'mic'} /></button>
-        <button type="button" className={`voice-stage__control${audioMudo ? ' voice-stage__control--off' : ''}`} onClick={onAlternarAudio} title={audioMudo ? 'Ativar áudio da chamada' : 'Desativar áudio da chamada'} aria-label={audioMudo ? 'Ativar áudio da chamada' : 'Desativar áudio da chamada'} aria-pressed={audioMudo}><CallIcon name={audioMudo ? 'headphonesOff' : 'headphones'} /></button>
+      <div className="voice-stage__controls" aria-label="Controles da sala">
         <div className={`voice-stage__share${compartilhandoTela ? ' voice-stage__share--active' : ''}`}>
           <button type="button" className="voice-stage__control" disabled={!compartilhandoTela && !canShare} onClick={compartilhandoTela ? onPararCompartilhamento : onCompartilharTela} title={compartilhandoTela ? 'Parar compartilhamento de tela' : 'Compartilhar sua tela'} aria-label={compartilhandoTela ? 'Parar compartilhamento de tela' : 'Compartilhar sua tela'}><CallIcon name={compartilhandoTela ? 'stop' : 'monitor'} /></button>
           {(onCompartilharTela || compartilhandoTela || onAbrirConfiguracoes) && <details className="voice-stage__share-menu" ref={menuRef}><summary aria-label="Opções de compartilhamento de tela" title="Opções de compartilhamento de tela"><CallIcon name="chevron" size={16} /></summary><div className="voice-stage__share-popover">
             {compartilhandoTela ? <><button type="button" disabled={!canShare} onClick={() => menuAction(onCompartilharTela)}><CallIcon name="monitor" size={18} />Trocar tela ou janela</button><button type="button" onClick={() => menuAction(onPararCompartilhamento)}><CallIcon name="stop" size={18} />Parar compartilhamento</button></> : onCompartilharTela && <button type="button" disabled={!canShare} onClick={() => menuAction(onCompartilharTela)}><CallIcon name="monitor" size={18} />Selecionar tela ou janela</button>}
-            {onAbrirConfiguracoes && <button type="button" onClick={() => menuAction(onAbrirConfiguracoes)}><CallIcon name="settings" size={18} />Configurações de voz</button>}
           </div></details>}
         </div>
-        {onAbrirConfiguracoes && <button type="button" className="voice-stage__control voice-stage__settings" onClick={onAbrirConfiguracoes} title="Configurações de voz" aria-label="Configurações de voz"><CallIcon name="settings" /></button>}
-        <button type="button" className="voice-stage__control voice-stage__control--disconnect" onClick={onDesconectar} title="Desconectar da chamada" aria-label="Desconectar da chamada"><CallIcon name="disconnect" size={26} /></button>
+        <button type="button" className="voice-stage__control voice-stage__control--disconnect" onClick={onDesconectar} title="Desconectar da sala" aria-label="Desconectar da sala"><CallIcon name="close" size={26} /></button>
       </div>
-      <p className="voice-stage__footer-hint">{compartilhandoTela ? 'Sua tela está sendo compartilhada com esta chamada.' : 'Compartilhe uma tela ou janela usando o monitor.'}</p>
+      <p className="voice-stage__footer-hint">{compartilhandoTela ? 'Sua tela está sendo compartilhada com esta sala.' : 'Compartilhe uma tela ou janela usando o monitor.'}</p>
     </footer>
   </section>;
 }

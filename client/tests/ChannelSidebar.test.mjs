@@ -49,7 +49,7 @@ test('canais usam botões nativos e apenas o canal atual é marcado', () => {
   const markup = renderToStaticMarkup(React.createElement(ChannelSidebar, props()));
   assert.match(markup, /<aside class="channel-sidebar" aria-label="Canais de Orbital"/);
   assert.match(markup, /<button[^>]+aria-label="Abrir canal de texto geral" aria-current="page"/);
-  assert.match(markup, /<button[^>]+aria-label="Abrir canal de voz Jogatina"/);
+  assert.match(markup, /<button[^>]+aria-label="Abrir sala de tela Jogatina"/);
   assert.equal((markup.match(/aria-current="page"/g) || []).length, 1);
   assert.equal(markup.includes('Apagar canal'), false);
 });
@@ -58,7 +58,7 @@ test('selecionar texto e voz envia o canal completo para o callback', () => {
   const selected = [];
   const tree = mount({ onSelecionar: (channel) => selected.push(channel) });
   act(() => tree.findByProps({ 'aria-label': 'Abrir canal de texto geral' }).props.onClick());
-  act(() => tree.findByProps({ 'aria-label': 'Abrir canal de voz Jogatina' }).props.onClick());
+  act(() => tree.findByProps({ 'aria-label': 'Abrir sala de tela Jogatina' }).props.onClick());
   assert.deepEqual(selected.map((channel) => [channel.id, channel.tipo]), [['text-1', 'texto'], ['voice-1', 'voz']]);
 });
 

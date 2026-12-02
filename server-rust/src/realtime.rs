@@ -15,7 +15,7 @@ use socketioxide::{
 use crate::{
     AppState, Session,
     direct_calls::{self, Calls, DIRECT_PREFIX, Profile},
-    guilds, stream_rooms,
+    guilds,
 };
 
 #[derive(Clone, Serialize)]
@@ -58,11 +58,10 @@ pub(crate) fn emit<T: Serialize>(io: &SocketIo, sid: Sid, event: &str, value: &T
     }
 }
 
-pub(crate) fn externally_busy(state: &AppState, io: &SocketIo, live: &Live, user: i64) -> bool {
+pub(crate) fn externally_busy(io: &SocketIo, live: &Live, user: i64) -> bool {
     io.within(user_room(user)).sockets().iter().any(|socket| {
         socket.connected()
-            && (live.voice_by_socket.contains_key(&socket.id)
-                || state.stream_rooms.contains_socket(&socket.id.to_string()))
+            && live.voice_by_socket.contains_key(&socket.id)
     })
 }
 
@@ -181,7 +180,6 @@ async fn disconnected(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<Session>,
 ) {
-    stream_rooms::disconnected(&socket, &io, Arc::clone(&state.stream_rooms));
     let (changed_channel, last, resume) = {
         let mut live = lock(&state);
         let resume = live.calls.disconnect(&io, socket.id, user.id);
@@ -446,9 +444,17 @@ async fn join_voice(
     .await;
     let profile = match result {
         Ok(Some(profile)) => profile,
-        Ok(None) => return,
+        Ok(None) => {
+            let result = json!({ "ok": false, "error": "Canal de voz indisponível." });
+            let _ = socket.emit("voz:erro", &result);
+            let _ = ack.send(&result);
+            return;
+        }
         Err(error) => {
             eprintln!("Erro ao entrar no canal de voz: {error}");
+            let result = json!({ "ok": false, "error": "Falha ao consultar o canal de voz. Tente novamente." });
+            let _ = socket.emit("voz:erro", &result);
+            let _ = ack.send(&result);
             return;
         }
     };
@@ -459,7 +465,7 @@ async fn join_voice(
         }
         let own_channel = live.voice_by_socket.get(&socket.id).copied();
         let busy = live.calls.is_busy(user.id)
-            || (own_channel.is_none() && externally_busy(&state, &io, &live, user.id));
+            || (own_channel.is_none() && externally_busy(&io, &live, user.id));
         if busy {
             let value = json!({ "ok": false, "code": "busy", "error": "Encerre sua chamada atual antes de entrar neste canal." });
             let _ = socket.emit("voz:erro", &value);
@@ -648,15 +654,21 @@ fn voice_peers(state: &AppState, sid: Sid, user: i64) -> Vec<Sid> {
     live.calls.peers(sid, user)
 }
 
-pub(crate) fn register(socket: &SocketRef, user: &Session, state: &AppState) {
+fn can_signal(state: &AppState, sid: Sid, user: i64, target: Sid) -> bool {
+    if sid == target {
+        return false;
+    }
+    let live = lock(state);
+    if let Some(channel) = live.voice_by_socket.get(&sid) {
+        return live.voice_by_socket.get(&target) == Some(channel);
+    }
+    live.calls.peers(sid, user).contains(&target)
+}
+
+pub(crate) fn register(socket: &SocketRef) {
     socket.on_disconnect(disconnected);
+
     direct_calls::register(socket);
-    stream_rooms::register(
-        socket,
-        user,
-        Arc::clone(&state.stream_rooms),
-        Arc::clone(&state.ice),
-    );
     socket.on("entrar-canal", join_text);
     socket.on("sair-canal", leave_text);
     socket.on(
@@ -725,6 +737,7 @@ pub(crate) fn register(socket: &SocketRef, user: &Session, state: &AppState) {
         ("webrtc-oferta", "oferta"),
         ("webrtc-resposta", "resposta"),
         ("webrtc-candidato", "candidato"),
+        ("voz:assistindo", "assistindo"),
     ] {
         socket.on(
             event,
@@ -743,7 +756,7 @@ pub(crate) fn register(socket: &SocketRef, user: &Session, state: &AppState) {
                 else {
                     return;
                 };
-                if socket.connected() && voice_peers(&state, socket.id, user.id).contains(&target) {
+                if socket.connected() && can_signal(&state, socket.id, user.id, target) {
                     let mut forwarded = Map::new();
                     forwarded.insert("de".into(), json!(socket.id.to_string()));
                     if let Some(payload) = data.get(field) {

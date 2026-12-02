@@ -179,38 +179,10 @@ test('conexao sem conta e desconectada sem registrar handlers', () => {
   assert.deepEqual(handlers, {});
 });
 
-test('disconnect do anfitrião pelo wiring preserva a sala durante a janela de reconexão', async () => {
-  const servidor = criarServidor();
-  const viewerHandlers = {};
-  const viewerListeners = new Map();
-  const viewerRooms = new Set();
-  const visitante = {
-    id: 'espectador', usuario: { id: 99, nome: 'Viewer' }, rooms: viewerRooms,
-    on: (evento, callback) => {
-      viewerHandlers[evento] = callback;
-      if (!viewerListeners.has(evento)) viewerListeners.set(evento, []);
-      viewerListeners.get(evento).push(callback);
-    },
-    join: (room) => viewerRooms.add(room),
-    leave: (room) => viewerRooms.delete(room),
-    emit() {},
-  };
-  servidor.io.sockets.sockets.set(visitante.id, visitante);
-  servidor.conectar(visitante);
-
-  const created = await new Promise((resolve) => {
-    servidor.handlers['salas:criar']({ name: 'Sessão', visibility: 'public' }, resolve);
-  });
-  const joined = await new Promise((resolve) => {
-    viewerHandlers['salas:entrar']({ roomId: created.room.id }, resolve);
-  });
-  assert.equal(joined.ok, true);
-  assert.equal(viewerRooms.has(`sala-${created.room.id}`), true);
-
-  for (const handler of servidor.socketListeners.get('disconnect')) handler('transport close');
-
-  assert.equal(servidor.enviados.some((item) => item.evento === 'sala:encerrada'), false);
-  assert.equal(viewerRooms.has(`sala-${created.room.id}`), true);
+test('servidor não oferece criação e entrada em salas independentes', () => {
+  const { handlers } = criarServidor();
+  assert.equal(handlers['salas:criar'], undefined);
+  assert.equal(handlers['salas:entrar'], undefined);
 });
 
 test('sinalização WebRTC legada só chega a outro socket no mesmo canal de voz', () => {

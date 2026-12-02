@@ -12,7 +12,7 @@ function corDoServidor(servidor) {
   return PALETA[soma % PALETA.length];
 }
 
-export default function ServerSidebar({ servidores = [], servidorAtivoId, viewAtiva = 'salas', onSelecionar, onAbrirAmigos, onAbrirSalas, onAbrirModal }) {
+export default function ServerSidebar({ servidores = [], servidorAtivoId, viewAtiva = 'amigos', onSelecionar, onAbrirAmigos, onAbrirModal }) {
   return (
     <nav className="server-sidebar" aria-label="Servidores e navegação principal">
       <button
@@ -45,17 +45,6 @@ export default function ServerSidebar({ servidores = [], servidorAtivoId, viewAt
         </button>
       ))}
 
-      {onAbrirSalas && <button
-        type="button"
-        className={`server-icon server-icon--rooms${viewAtiva === 'salas' ? ' active' : ''}`}
-        aria-label="Abrir salas de tela"
-        aria-current={viewAtiva === 'salas' ? 'page' : undefined}
-        title="Salas de tela"
-        onClick={onAbrirSalas}
-      >
-        <span className="tooltip-servidor">Salas de tela</span>
-        <svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
-      </button>}
 
       <div className="divider" />
       <button type="button" className="server-icon add-server" title="Criar ou entrar em servidor" aria-label="Criar ou entrar em servidor" onClick={onAbrirModal}>

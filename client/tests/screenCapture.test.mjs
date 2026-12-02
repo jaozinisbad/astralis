@@ -72,8 +72,8 @@ test('screen capture: Electron windows keep a resolution ceiling without forcing
       assert.equal(constraints.maxHeight, height);
       assert.equal('minWidth' in constraints, false, 'a smaller source must not be padded to the selected width');
       assert.equal('minHeight' in constraints, false, 'a portrait source must keep its own aspect ratio');
-      assert.equal(constraints.minFrameRate, 60);
-      assert.equal(constraints.maxFrameRate, 60);
+      assert.equal(constraints.minFrameRate, 30);
+      assert.equal(constraints.maxFrameRate, 30);
       assert.equal(requests.at(-1).audio, false);
       await stopScreenCapture(stream, {});
     }

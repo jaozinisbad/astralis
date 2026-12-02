@@ -29,7 +29,7 @@ export default function CreateChannelModal({ tipo, onCriar, onFechar }) {
     }}>
       <form className="modal" role="dialog" aria-modal="true" aria-labelledby="criar-canal-titulo"
         onClick={(event) => event.stopPropagation()} onSubmit={enviar}>
-        <h2 id="criar-canal-titulo">Criar canal de {tipo === 'voz' ? 'voz' : 'texto'}</h2>
+        <h2 id="criar-canal-titulo">Criar canal de {tipo === 'voz' ? 'tela' : 'texto'}</h2>
         <label className="settings-field">
           Nome do canal
           <input className="modal-input" autoFocus required maxLength={80} value={nome}

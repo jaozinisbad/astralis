@@ -27,8 +27,6 @@ export function UserDock({ usuario, onPerfil, onSettings, voice, voiceActions, c
       <span className="user-panel__identity"><strong>{name}</strong><small>{usuario ? connected ? 'Disponível' : 'Desconectado' : 'Entrar na conta'}</small></span>
     </button>
     <div className="user-panel__actions">
-      <button type="button" className={voice?.micMudo ? 'is-muted' : ''} disabled={typeof voiceActions?.onAlternarMic !== 'function'} onClick={voiceActions?.onAlternarMic} aria-pressed={Boolean(voice?.micMudo)} aria-label={voice?.micMudo ? 'Ativar microfone' : 'Silenciar microfone'} title={voiceActions ? voice?.micMudo ? 'Ativar microfone' : 'Silenciar microfone' : 'Entre em um canal de voz para usar o microfone'}><WorkspaceIcon name="mic" size={18} muted={voice?.micMudo}/></button>
-      <button type="button" className={voice?.audioMudo ? 'is-muted' : ''} disabled={typeof voiceActions?.onAlternarAudio !== 'function'} onClick={voiceActions?.onAlternarAudio} aria-pressed={Boolean(voice?.audioMudo)} aria-label={voice?.audioMudo ? 'Ativar áudio' : 'Desativar áudio'} title={voiceActions ? voice?.audioMudo ? 'Ativar áudio' : 'Desativar áudio' : 'Entre em um canal de voz para ouvir a chamada'}><WorkspaceIcon name="headphones" size={18} muted={voice?.audioMudo}/></button>
       <button type="button" onClick={onSettings} aria-label="Configurações de usuário" title="Configurações de usuário"><WorkspaceIcon name="settings" size={18}/></button>
     </div>
   </footer>;

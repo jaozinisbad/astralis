@@ -8,7 +8,6 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const { io } = require('../client/node_modules/socket.io-client');
 const bcrypt = require('../server/node_modules/bcryptjs');
 const jwt = require('../server/node_modules/jsonwebtoken');
-const { verifyScreenRooms } = require('./tests/screen-rooms.cjs');
 
 const database = new URL(process.env.ASTRALIS_TEST_DATABASE_URL);
 assert.equal(database.hostname, '127.0.0.1');
@@ -31,7 +30,6 @@ const rounds = [
   ['Rust', 'Node.js'],
   ['Node.js', 'Rust'],
 ];
-const verifiedRooms = new Set();
 
 async function seed() {
   const key = randomUUID();
@@ -283,10 +281,6 @@ async function run(implementation) {
     ]);
     await checkFlow(users, sockets);
     await checkCalls(users, sockets);
-    if (!verifiedRooms.has(implementation)) {
-      await verifyScreenRooms(baseUrl, users.map((user) => user.token));
-      verifiedRooms.add(implementation);
-    }
     console.log(`${implementation}: login, DM, histórico, chamada, sinalização WebRTC e salas OK`);
     await workload(users[0], users[1], 1000);
     return { servidor: implementation, ...await workload(users[0], users[1], dmCount, server.pid) };

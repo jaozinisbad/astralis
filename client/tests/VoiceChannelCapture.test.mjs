@@ -53,7 +53,7 @@ test('legacy voice sharing uses protected 60 fps capture and releases its tracks
     await act(async () => ref.current.iniciarCompartilhamento({ fps: 30, ignoreDiscordAudio: false, shareAudio: true }));
     assert.equal(options.length, 1);
     assert.equal(options[0].audio, false);
-    assert.deepEqual(options[0].video.frameRate, { ideal: 60, max: 60 });
+    assert.deepEqual(options[0].video.frameRate, { ideal: 30, max: 30 });
     assert.deepEqual(options[0].video.width, { ideal: 1920, max: 1920 });
     assert.equal(unexpectedAudio.stopped, true);
     assert.equal(stream.getAudioTracks().length, 0);
@@ -75,9 +75,7 @@ test('legacy voice sharing uses protected 60 fps capture and releases its tracks
   }
 });
 
-for (const leaveBeforePermission of [false, true]) test(leaveBeforePermission
-  ? 'leaving voice while microphone permission is pending releases the late microphone'
-  : 'voice connects only after server acknowledgment and reflects a disconnect', async () => {
+test('screen rooms join without microphone permission and track socket state', async () => {
   const previous = Object.fromEntries(['window', 'navigator', 'document', 'localStorage'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const track = { kind: 'audio', stop() { this.stopped = true; } };
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
@@ -100,20 +98,13 @@ for (const leaveBeforePermission of [false, true]) test(leaveBeforePermission
   try {
     await act(async () => { renderer = TestRenderer.create(React.createElement(VoiceChannel, { canal: { id: 'voice', nome: 'Voz' }, socket, onEstadoChange: state => states.push(state) })); });
     assert.equal(states.at(-1).connectionState, 'connecting');
-    if (leaveBeforePermission) { await act(async () => renderer.unmount()); renderer = null; }
-    await act(async () => { grant(stream); await new Promise(resolve => setImmediate(resolve)); });
-    if (leaveBeforePermission) {
-      assert.equal(track.stopped, true);
-      assert.equal(contexts.length, 0);
-      assert.equal(emitted.some(([name]) => name === 'entrar-canal-voz'), false);
-    } else {
-      assert.deepEqual(emitted.find(([name]) => name === 'entrar-canal-voz'), ['entrar-canal-voz', 'voice']);
-      assert.equal(states.at(-1).connectionState, 'connecting');
-      await act(async () => handlers.get('peers-existentes')({ peers: [] }));
-      assert.equal(states.at(-1).connectionState, 'connected');
-      await act(async () => handlers.get('disconnect')());
-      assert.equal(states.at(-1).connectionState, 'disconnected');
-    }
+    assert.equal(grant, undefined);
+    assert.deepEqual(emitted.find(([name]) => name === 'entrar-canal-voz'), ['entrar-canal-voz', 'voice']);
+    assert.equal(states.at(-1).connectionState, 'connecting');
+    await act(async () => handlers.get('peers-existentes')({ peers: [] }));
+    assert.equal(states.at(-1).connectionState, 'connected');
+    await act(async () => handlers.get('disconnect')());
+    assert.equal(states.at(-1).connectionState, 'disconnected');
   } finally {
     if (renderer) await act(async () => renderer.unmount());
     for (const [key, descriptor] of Object.entries(previous)) {

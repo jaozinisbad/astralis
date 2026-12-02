@@ -129,7 +129,7 @@ function prepararAplicacao({ comSessao = true, busca = '?view=salas' } = {}) {
   };
   globalThis.localStorage = armazenamento;
   globalThis.window = new EventTarget();
-  globalThis.window.location = { search: busca, href: 'https://astralis.test/' };
+  globalThis.window.location = { search: busca, href: 'https://astralis.test/' + busca };
   globalThis.window.history = { replaceState() {} };
   globalThis.window.electronAPI = undefined;
   chamadasFetch = [];
@@ -178,21 +178,12 @@ function textoDaArvore() {
     .join(' ');
 }
 
-test('abre o lobby solicitado com navegação enquanto carrega dados auxiliares da sessão', async () => {
-  prepararAplicacao();
+test('links antigos de sala abrem a navegação sem oferecer criação de salas', async () => {
+  prepararAplicacao({ busca: '?room=antiga&view=salas' });
   await renderizar();
-
-  assert.ok(chamadasFetch.includes('/api/servidores'));
-  assert.equal(raiz.root.findByProps({ 'data-room-lobby': 'true' }).props['data-room-user'], 'Jogador');
-  assert.ok(raiz.root.findAllByType('nav').length >= 1);
-});
-
-test('mantém o lobby acessível se a lista antiga de servidores falhar', async () => {
-  const api = prepararAplicacao();
-  await renderizar();
-  await act(async () => api.rejeitar('/api/servidores', 503, 'Servidor indisponível'));
-  assert.equal(raiz.root.findAllByProps({ 'data-room-lobby': 'true' }).length, 1);
-  assert.ok(raiz.root.findAllByType('nav').length >= 1);
+  assert.equal(raiz.root.findAllByProps({ 'data-room-lobby': 'true' }).length, 0);
+  assert.equal(raiz.root.findAllByProps({ 'data-stream-room': 'antiga' }).length, 0);
+  assert.ok(raiz.root.findAllByType('nav').length);
 });
 
 test('sem conta exige login na entrada normal e nos links de sala', async () => {
@@ -202,32 +193,6 @@ test('sem conta exige login na entrada normal e nos links de sala', async () => 
   assert.equal(raiz.root.findAllByType('nav').length, 0);
 });
 
-test('convite exige login e abre a sala somente depois de autenticar', async () => {
-  prepararAplicacao({ comSessao: false, busca: '?room=room-public&code=ABCD2345' });
-  await renderizar();
-  assert.equal(raiz.root.findAllByProps({ 'data-stream-room': 'room-public' }).length, 0);
-  assert.equal(raiz.root.findAllByProps({ 'data-login': true }).length, 1);
-  assert.equal(chamadasFetch.length, 0);
-  assert.equal(chamadasSocket.length, 0);
-  await act(async () => raiz.root.findByProps({ 'data-login-submit': true }).props.onClick());
-  assert.equal(raiz.root.findByProps({ 'data-stream-room': 'room-public' }).props['data-stream-role'], 'viewer');
-});
-
-test('entra na sala privada pelo código e reutiliza a entrada confirmada pelo servidor', async () => {
-  prepararAplicacao();
-  await renderizar();
-
-  let entrada;
-  await act(async () => {
-    entrada = await raiz.root.findByProps({ 'data-enter-private-room': 'true' }).props.onClick();
-  });
-
-  assert.deepEqual(entrada, { ok: true });
-  const streamRoom = raiz.root.findByProps({ 'data-stream-room': 'room-from-code' });
-  assert.equal(streamRoom.props['data-stream-role'], 'viewer');
-  assert.equal(streamRoom.props['data-stream-joined'], 'true');
-});
-
 test('sessão salva é descartada quando a API de servidores retorna 401', async () => {
   const api = prepararAplicacao();
   await renderizar();
@@ -235,4 +200,18 @@ test('sessão salva é descartada quando a API de servidores retorna 401', async
   assert.equal(raiz.root.findAllByProps({ 'data-room-lobby': 'true' }).length, 0);
   assert.equal(raiz.root.findAllByProps({ 'data-login': true }).length, 1);
   assert.equal(raiz.root.findAllByType('nav').length, 0);
+});
+
+test('um link de servidor sobrevive ao login e abre o servidor convidado', async () => {
+  const api = prepararAplicacao({ comSessao: false, busca: '?invite=amigos' });
+  let cleaned;
+  window.history.replaceState = (_, __, url) => { cleaned = String(url); };
+  await renderizar();
+  assert.equal(chamadasFetch.includes('/api/servidores/entrar'), false);
+  await act(async () => raiz.root.findByProps({ 'data-login-submit': true }).props.onClick());
+  await act(async () => api.resolver('/api/servidores', []));
+  assert.equal(chamadasFetch.filter(path => path === '/api/servidores/entrar').length, 1);
+  await act(async () => api.resolver('/api/servidores', [{ id: 71, nome: 'Orbit', codigo_convite: 'amigos' }]));
+  assert.ok(raiz.root.findByProps({ 'data-channel-server': 'Orbit' }));
+  assert.equal(new URL(cleaned).searchParams.has('invite'), false);
 });

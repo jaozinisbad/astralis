@@ -29,9 +29,9 @@ export default function VoiceCallDiagnostics({ peersRef, stream, selectedId, loc
       const peers = track && !local ? [peersRef.current[selectedId]] : Object.values(peersRef.current);
       const rows = (await Promise.all(peers.filter((pc) => pc?.connectionState === 'connected').map(async (pc) => {
         try {
-          const connection = readConnection(await pc.getStats());
+          const report = await pc.getStats(track || undefined);
+          const connection = readConnection(report);
           if (!track) return { connection };
-          const report = await pc.getStats(track);
           const { metrics, counters } = summarizeWebRtcStats(report, previousByPeer.get(pc));
           if (counters) previousByPeer.set(pc, counters);
           return { connection, metrics: metrics.direction ? metrics : null };
@@ -45,6 +45,8 @@ export default function VoiceCallDiagnostics({ peersRef, stream, selectedId, loc
       const routes = rows.map(({ connection }) => connection.relay).filter((value) => value !== null);
       setResult({
         stream, selectedId, video,
+        bitrateBps: rows.some(row => Number.isFinite(row.metrics?.bitrateBps))
+          ? rows.reduce((total, row) => total + (row.metrics?.bitrateBps || 0), 0) : null,
         senders: measured.length,
         latency: latencies.length ? Math.max(...latencies) : null,
         route: routes.includes(true) && routes.includes(false) ? 'Direta e TURN'
@@ -62,12 +64,13 @@ export default function VoiceCallDiagnostics({ peersRef, stream, selectedId, loc
   const quality = [metrics?.frameHeight && `${metrics.frameHeight}p`,
     Number.isFinite(metrics?.framesPerSecond) && `${Math.round(metrics.framesPerSecond)} FPS`].filter(Boolean).join(' · ');
   return <details className="voice-stage__diagnostics" onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary>Diagnóstico da chamada</summary>
+    <summary>Diagnóstico da transmissão</summary>
     {open && <div className="voice-stage__diagnostics-body">
       <dl>
         <div><dt>Conexão</dt><dd>{current?.route ?? 'Aguardando conexão com participantes'}</dd></div>
         {current?.latency != null && <div><dt>Latência</dt><dd>{current.latency} ms</dd></div>}
         {track && <div><dt>{local ? current?.senders > 1 ? 'Menor qualidade enviada' : 'Qualidade enviada' : 'Qualidade recebida'}</dt><dd>{quality || 'Coletando dados do vídeo'}</dd></div>}
+        {current?.bitrateBps != null && <div><dt>{local ? 'Upload de vídeo medido' : 'Vídeo recebido'}</dt><dd>{(current.bitrateBps / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} Mb/s</dd></div>}
         {track && <div><dt>Áudio da tela</dt><dd>{hasAudio ? 'Disponível' : 'Sem áudio compartilhado'}</dd></div>}
       </dl>
       {metrics?.qualityLimitationReason === 'bandwidth' && <p>A conexão está limitando a qualidade da transmissão.</p>}

@@ -93,7 +93,7 @@ export default function DirectMessageScreen({ amigo, socket, token, meuId, meuUs
       <div className="social-header__actions">
         {onLigar && <button type="button" onClick={chamadaAtiva ? onAbrirChamada : onLigar}
           disabled={!chamadaAtiva && (!conectado || !amigo.online || ligacaoPendente)}
-          title={chamadaAtiva ? 'Voltar à chamada' : !amigo.online ? 'Amigo offline' : 'Iniciar chamada de voz'}
+          title={chamadaAtiva ? 'Voltar à chamada' : !amigo.online ? 'Amigo offline' : 'Convidar para transmissão'}
           aria-label={chamadaAtiva ? 'Voltar à chamada' : `Ligar para ${nomeAmigo}`}><CallIcon name="phone" size={22}/></button>}
         <button type="button" onClick={() => { setBuscaAberta((atual) => !atual); setBusca(''); }} aria-expanded={buscaAberta} title="Buscar nesta conversa" aria-label="Buscar nesta conversa"><SocialIcon name="search" /></button>
       </div>

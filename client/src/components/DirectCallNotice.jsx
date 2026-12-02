@@ -21,8 +21,8 @@ export default function DirectCallNotice({ call, incoming, pending, error, onAcc
       <img className="direct-call-notice__brand" src="./astralis-mark.svg" alt="" />
       <Avatar nome={name} avatarUrl={preferences.streamerMode ? null : friend.avatar_url} avatarCor={friend.avatar_cor || '#9270f4'} tamanho="xl" />
       <h1 id="direct-call-heading">{name}</h1>
-      <p role="status">{incoming ? 'Chamada de voz recebida' : 'Chamando…'}</p>
-      <small>Converse e compartilhe sua tela nesta chamada privada.</small>
+      <p role="status">{incoming ? 'Convite para transmissão' : 'Chamando…'}</p>
+      <small>Atenda para compartilhar ou assistir à tela.</small>
       {error && <p className="direct-call-notice__error" role="alert">{error}</p>}
       <div className="direct-call-notice__actions">
         <button type="button" className="direct-call-notice__decline" onClick={onEnd} aria-label={incoming ? 'Recusar chamada' : 'Cancelar chamada'}><CallIcon name="disconnect" /><span>{incoming ? 'Recusar' : 'Cancelar'}</span></button>

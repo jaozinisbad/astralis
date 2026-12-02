@@ -15,18 +15,16 @@ import DirectMessageScreen from './components/DirectMessageScreen.jsx';
 import ServerSettingsModal from './components/ServerSettingsModal.jsx';
 import CreateChannelModal from './components/CreateChannelModal.jsx';
 import MemberSidebar from './components/MemberSidebar.jsx';
-import RoomLobby from './components/RoomLobby.jsx';
-import StreamRoom from './components/StreamRoom.jsx';
+import { useDirectCall } from './useDirectCall.mjs';
+import DirectCallNotice from './components/DirectCallNotice.jsx';
+
 import UpdateBanner from './components/UpdateBanner.jsx';
 import { SERVER_URL, apiFetch } from './api.js';
-import { getScreenCaptureWarning, requestScreenCapture, stopScreenCapture } from './screenCapture.mjs';
-import { emitirSolicitacaoSala } from './roomSocket.mjs';
+import { stopScreenCapture } from './screenCapture.mjs';
 import HomeSidebar, { WorkspaceIcon } from './components/HomeSidebar.jsx';
 import DesktopTitlebar from './components/DesktopTitlebar.jsx';
 import { applyInterfacePreferences, useInterfacePreferences } from './interfacePreferences.mjs';
 import { useFriends } from './useFriends.mjs';
-import { useDirectCall } from './useDirectCall.mjs';
-import DirectCallNotice from './components/DirectCallNotice.jsx';
 
 export default function App() {
   const [interfacePreferences] = useInterfacePreferences();
@@ -52,30 +50,6 @@ function AppContent() {
   const [socket, setSocket] = useState(null);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [membrosVisiveis, setMembrosVisiveis] = useState(true);
-  const [activeRoom, setActiveRoom] = useState(() => {
-    const params = new URLSearchParams(globalThis.window?.location?.search || '');
-    const roomId = params.get('room');
-    return roomId ? { roomId, role: 'viewer', joinedInitially: false, accessCode: params.get('code') || '' } : null;
-  });
-  const [screenStream, setScreenStream] = useState(null);
-  const [screenQuality, setScreenQuality] = useState(null);
-  const [captureError, setCaptureError] = useState('');
-  const pedidoCapturaRef = useRef(0);
-  const controladorCapturaRef = useRef(null);
-  const screenStreamRef = useRef(null);
-
-  function cancelarPedidoCaptura() {
-    pedidoCapturaRef.current += 1;
-    controladorCapturaRef.current?.abort();
-    controladorCapturaRef.current = null;
-  }
-
-  useEffect(() => () => {
-    cancelarPedidoCaptura();
-    stopScreenCapture(screenStreamRef.current).catch(() => {});
-    screenStreamRef.current = null;
-  }, []);
-
   const [servidores, setServidores] = useState([]);
   const [servidoresCarregando, setServidoresCarregando] = useState(() => !!sessao);
   const [erroServidores, setErroServidores] = useState('');
@@ -112,12 +86,9 @@ function AppContent() {
   const [servidorConfiguracaoAberto, setServidorConfiguracaoAberto] = useState(false);
   const [criacaoCanal, setCriacaoCanal] = useState(null);
   const [pickerTelaAberto, setPickerTelaAberto] = useState(false);
-  const [pickerContexto, setPickerContexto] = useState('call');
 
   // view: 'servidor' | 'amigos' | 'dm' | 'chamada-direta'
-  const [view, setView] = useState(() => activeRoom
-    || new URLSearchParams(globalThis.window?.location?.search || '').get('view') === 'salas'
-    ? 'salas' : 'amigos');
+  const [view, setView] = useState('amigos');
   const [dmAtiva, setDmAtiva] = useState(null); // amigo com quem está conversando
   const friendships = useFriends(sessao?.token, socket);
   const { amigos } = friendships;
@@ -125,7 +96,6 @@ function AppContent() {
     socket, usuarioId: sessao?.usuario.id,
     onActive(call) {
       const friend = String(call.caller.id) === String(sessao?.usuario.id) ? call.callee : call.caller;
-      if (activeRoom) fecharSala();
       setDmAtiva({ ...friend, online: true });
       setCanalDeVoz({ id: call.canalId, tipo: 'voz', nome: friend.nome, direta: true, callId: call.id, amigo: friend });
       setMobileNavigationOpen(false);
@@ -147,7 +117,6 @@ function AppContent() {
       if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); settings(); }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (activeRoom) fecharSala();
         setView('amigos');
         setMobileNavigationOpen(true);
         setTimeout(() => window.dispatchEvent(new Event('astralis:focus-search')), 0);
@@ -157,7 +126,7 @@ function AppContent() {
     window.addEventListener('astralis:open-settings', settings);
     window.addEventListener('keydown', keyboard);
     return () => { window.removeEventListener('astralis:open-settings', settings); window.removeEventListener('keydown', keyboard); };
-  }, [activeRoom]);
+  }, []);
 
   // Quem está em cada canal de voz, de TODOS os servidores já vistos —
   // canalId -> [{socketId, nome, avatarCor, avatarUrl}]. Isso alimenta a
@@ -198,12 +167,42 @@ function AppContent() {
 
     setServidoresCarregando(true);
     setErroServidores('');
-    apiFetch('/api/servidores', sessao.token)
-      .then((lista) => {
+    const url = new URL(window.location.href || 'https://localhost');
+    const convite = url.searchParams.get('invite');
+    if (convite) setView('servidor');
+    async function carregar() {
+      let lista = await apiFetch('/api/servidores', sessao.token);
+      if (!ativo) return;
+      let destino = lista[0];
+      if (convite) {
+        destino = lista.find(item => item.codigo_convite === convite);
+        if (!destino) {
+          try {
+            await apiFetch('/api/servidores/entrar', sessao.token, {
+              method: 'POST', body: JSON.stringify({ codigo: convite }),
+            });
+          } catch (error) {
+            if (error.status !== 409) {
+              if (ativo && [400, 403, 404].includes(error.status)) {
+                url.searchParams.delete('invite');
+                window.history.replaceState(window.history.state, '', url);
+              }
+              throw error;
+            }
+          }
+          if (!ativo) return;
+          lista = await apiFetch('/api/servidores', sessao.token);
+          destino = lista.find(item => item.codigo_convite === convite);
+          if (!destino) throw new Error('Não foi possível abrir este convite.');
+        }
         if (!ativo) return;
-        setServidores(lista);
-        setServidorAtivoId(lista[0]?.id ?? null);
-      })
+        url.searchParams.delete('invite');
+        window.history.replaceState(window.history.state, '', url);
+      }
+      setServidores(lista);
+      setServidorAtivoId(destino?.id ?? null);
+    }
+    carregar()
       .catch((erro) => {
         if (!ativo) return;
         setErroServidores(erro.message || 'Não foi possível carregar seus servidores.');
@@ -312,11 +311,10 @@ function AppContent() {
     setErroServidores('');
     setSessao(novaSessao);
 
-    setView(activeRoom ? 'salas' : 'amigos');
+    setView('amigos');
   }
 
   function sair() {
-    fecharSala();
     desconectarVoz();
     localStorage.removeItem('sessao');
     setSocket((atual) => {
@@ -381,6 +379,12 @@ function AppContent() {
   }
 
   async function entrarComCodigo(codigo) {
+    const membro = servidores.find(item => item.codigo_convite === codigo);
+    if (membro) {
+      setServidorAtivoId(membro.id);
+      setView('servidor');
+      return;
+    }
     const servidor = await apiFetch('/api/servidores/entrar', sessao.token, {
       method: 'POST',
       body: JSON.stringify({ codigo }),
@@ -466,14 +470,13 @@ function AppContent() {
   function desconectarVoz() {
     directCall.end();
     fecharVisualizacaoTransmissao();
-    if (pickerContexto === 'call') setPickerTelaAberto(false);
+    setPickerTelaAberto(false);
     setCanalDeVoz(null);
     setVozEstado((atual) => ({ ...atual, telasAtivas: [], streams: {}, compartilhandoTela: false }));
   }
 
   function abrirChamada() {
     if (!canalDeVoz) return;
-    if (activeRoom) fecharSala();
     if (canalDeVoz.direta) {
       setDmAtiva(canalDeVoz.amigo);
       setMobileNavigationOpen(false);
@@ -497,18 +500,10 @@ function AppContent() {
   function abrirSeletorDaChamada() {
     if (!canalDeVoz) return;
     abrirChamada();
-    setPickerContexto('call');
-    setPickerTelaAberto(true);
-  }
-
-  function abrirSeletorDaSala() {
-    setPickerContexto('room');
     setPickerTelaAberto(true);
   }
 
   const vozAcoes = {
-    onAlternarMic: () => voiceChannelRef.current?.alternarMudo(),
-    onAlternarAudio: () => voiceChannelRef.current?.alternarAudio(),
     onIniciarTela: abrirSeletorDaChamada,
     onTrocarFonte: abrirSeletorDaChamada,
     onAbrirChamada: abrirChamada,
@@ -517,47 +512,6 @@ function AppContent() {
   };
 
   function handleCompartilharTela(config) {
-    if (pickerContexto === 'room' && activeRoom) {
-      controladorCapturaRef.current?.abort();
-      const controller = new AbortController();
-      controladorCapturaRef.current = controller;
-      const pedido = ++pedidoCapturaRef.current;
-      setCaptureError('');
-      const iniciar = async () => {
-        try {
-          const { stream: capturadoNoSeletor, ...configuracao } = config;
-          const stream = capturadoNoSeletor || await requestScreenCapture(configuracao, undefined, { signal: controller.signal });
-          if (pedido !== pedidoCapturaRef.current) {
-            await stopScreenCapture(stream);
-            return;
-          }
-          const warning = getScreenCaptureWarning(stream);
-          if (warning) setCaptureError(warning);
-          setScreenQuality(configuracao);
-          const anterior = screenStreamRef.current;
-          screenStreamRef.current = stream;
-          if (anterior && anterior !== stream) stopScreenCapture(anterior).catch(() => {});
-          setScreenStream(stream);
-          const videoTrack = stream.getVideoTracks()[0];
-          if (videoTrack) videoTrack.addEventListener('ended', () => {
-            setScreenStream((atual) => {
-              if (atual !== stream) return atual;
-              screenStreamRef.current = null;
-              stopScreenCapture(stream).catch(() => {});
-              return null;
-            });
-          }, { once: true });
-          setPickerTelaAberto(false);
-        } catch (error) {
-          if (pedido !== pedidoCapturaRef.current) return;
-          setCaptureError(error?.name === 'NotAllowedError' || error?.name === 'AbortError'
-            ? 'A captura foi cancelada.'
-            : 'Não foi possível iniciar a captura de tela. Confira as permissões do sistema.');
-        }
-      };
-      iniciar();
-      return;
-    }
     if (!canalDeVoz || !voiceChannelRef.current) {
       if (config?.stream) stopScreenCapture(config.stream).catch(() => {});
       setPickerTelaAberto(false);
@@ -567,110 +521,23 @@ function AppContent() {
     setPickerTelaAberto(false);
   }
 
-  function alterarEnderecoDaSala(roomId = null) {
-    const url = new URL(window.location.href);
-    url.search = '';
-    if (roomId) url.searchParams.set('room', roomId);
-    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-  }
-
-  async function abrirSala({ roomId, accessCode = '' }) {
-    setView('salas');
-    if (!roomId) {
-      const codigo = typeof accessCode === 'string' ? accessCode.trim().toUpperCase() : '';
-      if (!codigo) return { ok: false, error: 'Informe o código de acesso.' };
-      const resposta = await emitirSolicitacaoSala(socket, 'salas:entrar', { accessCode: codigo });
-      if (!resposta?.ok) return resposta || { ok: false, error: 'Não foi possível entrar na sala.' };
-
-      const roomIdResolvido = resposta.room?.id;
-      if (!roomIdResolvido) {
-        return { ok: false, error: 'O servidor não identificou a sala deste código.' };
-      }
-      setActiveRoom({
-        ...resposta.room,
-        roomId: roomIdResolvido,
-        role: 'viewer',
-        accessCode: codigo,
-        joinedInitially: true,
-        presenterSocketId: resposta.presenterSocketId ?? resposta.room.presenterSocketId ?? null,
-        presenterName: resposta.presenterName ?? resposta.room.presenterName ?? null,
-        youtubeSource: resposta.youtubeSource || null,
-        youtubePlayback: resposta.youtubePlayback || null,
-      });
-      alterarEnderecoDaSala(roomIdResolvido);
-      return { ok: true };
-    }
-
-    setActiveRoom({ roomId, role: 'viewer', accessCode, joinedInitially: false });
-    alterarEnderecoDaSala(roomId);
-    return { ok: true };
-  }
-
-  async function criarSala(dados) {
-    if (!socket || !sessao) {
-
-      return { ok: false, error: 'Entre na sua conta para criar uma sala.' };
-    }
-    const resposta = await emitirSolicitacaoSala(socket, 'salas:criar', dados);
-    if (!resposta?.ok) return resposta;
-    setView('salas');
-    setActiveRoom({
-      ...resposta.room,
-      roomId: resposta.room.id,
-      role: 'host',
-      joinedInitially: true,
-      accessCode: resposta.accessCode || '',
-      youtubeSource: resposta.youtubeSource || null,
-      youtubePlayback: resposta.youtubePlayback || null,
-    });
-    setScreenStream(null);
-    setScreenQuality(null);
-    setCaptureError('');
-    alterarEnderecoDaSala(resposta.room.id);
-    return resposta;
-  }
-
-  async function pararCompartilhamentoDaSala() {
-    cancelarPedidoCaptura();
-    const atual = screenStreamRef.current;
-    screenStreamRef.current = null;
-    setScreenStream(null);
-    if (atual) await stopScreenCapture(atual);
-  }
-
-  function fecharSala() {
-    cancelarPedidoCaptura();
-    if (screenStreamRef.current) stopScreenCapture(screenStreamRef.current).catch(() => {});
-    screenStreamRef.current = null;
-    setScreenStream(null);
-    setScreenQuality(null);
-    setCaptureError('');
-    setActiveRoom(null);
-    setPickerTelaAberto(false);
-    alterarEnderecoDaSala(null);
-  }
-
   function fecharSeletorTela() {
-    cancelarPedidoCaptura();
     setPickerTelaAberto(false);
   }
 
   function selecionarServidor(id) {
-    if (activeRoom) fecharSala();
     setMobileNavigationOpen(false);
     setServidorAtivoId(id);
     setView('servidor');
   }
 
   function abrirAmigos() {
-    if (activeRoom) fecharSala();
     setMobileNavigationOpen(false);
     setView('amigos');
   }
 
   function abrirDM(amigo) {
     if (!sessao) return;
-    if (activeRoom) fecharSala();
     setMobileNavigationOpen(false);
     setDmAtiva(amigo);
     setView('dm');
@@ -702,10 +569,6 @@ function AppContent() {
     window.dispatchEvent(new CustomEvent('astralis:navigation', { detail: title }));
   }, [view, servidorAtivo?.nome, dmAtiva?.nome]);
 
-  function abrirSalas() {
-    setView('salas');
-    setMobileNavigationOpen(false);
-  }
   function abrirCriacaoServidor() {
     if (!sessao) return;
     setModalAberto(true);
@@ -741,31 +604,17 @@ function AppContent() {
         viewAtiva={view === 'dm' || view === 'chamada-direta' ? 'amigos' : view}
         onSelecionar={selecionarServidor}
         onAbrirAmigos={abrirAmigos}
-        onAbrirSalas={view === 'salas' ? abrirSalas : undefined}
         onAbrirModal={abrirCriacaoServidor}
       />
 
       {(view !== 'servidor' || !servidorAtivo) && <HomeSidebar
         view={view} amigos={amigos} servidores={servidores} canais={canais}
-        dmAtiva={dmAtiva} usuario={usuarioLogado} onAmigos={abrirAmigos} onSalas={abrirSalas}
-        onDM={abrirDM} onServidor={selecionarServidor} onCanal={(channel) => { if (activeRoom) fecharSala(); setView('servidor'); selecionarCanal(channel); setMobileNavigationOpen(false); }}
+        dmAtiva={dmAtiva} usuario={usuarioLogado} onAmigos={abrirAmigos}
+        onDM={abrirDM} onServidor={selecionarServidor} onCanal={(channel) => { setView('servidor'); selecionarCanal(channel); setMobileNavigationOpen(false); }}
         onPerfil={abrirMeuPerfil} onSettings={() => setSettingsAberto(true)}
         voice={vozEstado} voiceChannel={canalDeVoz} voiceActions={canalDeVoz ? vozAcoes : null}
         onAssistirTransmissao={assistirTransmissao} connected={status === 'conectado ao servidor'}
       />}
-
-      {view === 'salas' && <section className="workspace-rooms" aria-label="Salas de tela">
-        {activeRoom ? <StreamRoom
-          socket={socket} roomId={activeRoom.roomId} role={activeRoom.role}
-          room={activeRoom} accessCode={activeRoom.accessCode} joinedInitially={activeRoom.joinedInitially}
-          localStream={screenStream} quality={screenQuality || undefined}
-          onRequestShare={abrirSeletorDaSala} onStopShare={pararCompartilhamentoDaSala}
-          onOpenSettings={abrirSeletorDaSala} onExit={fecharSala}
-        /> : <RoomLobby socket={socket} usuario={usuarioLogado}
-          onCriar={criarSala} onEntrar={abrirSala} onAbrirPerfil={abrirMeuPerfil}
-        />}
-        {captureError && <p className="rooms-toast" role="alert">{captureError}</p>}
-      </section>}
 
       {view === 'servidor' && servidorAtivo && sessao && (
           <ChannelSidebar
@@ -921,7 +770,6 @@ function AppContent() {
           onAbrirChamada={abrirChamada}
           onAbrirConversa={canalDeVoz.direta ? () => abrirDM(canalDeVoz.amigo) : undefined}
           onCompartilharTela={abrirSeletorDaChamada}
-          onAbrirConfiguracoes={() => { setSettingsInitialSection('voice'); setSettingsAberto(true); }}
           onDesconectar={desconectarVoz}
           onEstadoChange={setVozEstado}
         />
@@ -956,10 +804,6 @@ function AppContent() {
           onAbrirPerfil={() => { setSettingsAberto(false); setSettingsInitialSection('account'); abrirMeuPerfil(); }}
           onSair={sessao ? sair : undefined}
           onFechar={() => { setSettingsAberto(false); setSettingsInitialSection('account'); }}
-          onSalvarConfiguracao={(config) => {
-            // Configuração já foi salva em localStorage no componente
-            voiceChannelRef.current?.aplicarConfiguracao(config);
-          }}
         />
       )}
 
@@ -987,8 +831,8 @@ function AppContent() {
 
       {pickerTelaAberto && (
         <ScreenShareSourcePicker
-          contexto={pickerContexto}
-          canalNome={pickerContexto === 'call' ? canalDeVoz?.nome : activeRoom?.name}
+          contexto="call"
+          canalNome={canalDeVoz?.nome}
           onFechar={fecharSeletorTela}
           onSelecionar={handleCompartilharTela}
         />

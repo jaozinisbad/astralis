@@ -123,9 +123,17 @@ test('stream quality: disabling adaptive allocation keeps the selected cap for e
   assert.deepEqual([...allocation], [['viewer-a', 8_000_000], ['viewer-b', 8_000_000]]);
 });
 
-test('stream quality: saved low frame rate selections are upgraded to the fixed 60 fps target', () => {
+test('stream quality: supported frame rates survive normalization', () => {
   for (const fps of [15, 24, 30, 60, 250, undefined]) {
-    assert.equal(resolveStreamQuality({ fps }).fps, 60);
-    assert.deepEqual(getCaptureConstraints({ fps }).video.frameRate, { ideal: 60, max: 60 });
+    const expected = fps === 30 ? 30 : 60;
+    assert.equal(resolveStreamQuality({ fps }).fps, expected);
+    assert.deepEqual(getCaptureConstraints({ fps }).video.frameRate, { ideal: expected, max: expected });
   }
+});
+
+test('adaptive senders stay within a low video budget in a larger group', () => {
+  const viewers = 6;
+  const { maxBitrate } = getVideoEncodingParameters({ bitrate: 700_000 }, viewers);
+  assert.equal(maxBitrate, Math.floor(700_000 / viewers));
+  assert.ok(maxBitrate * viewers <= 700_000);
 });

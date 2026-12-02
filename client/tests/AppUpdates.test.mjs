@@ -24,8 +24,8 @@ function stubs() {
       if (id === '\0update-socket') return 'export const io = () => ({ on() {}, off() {}, once() {}, emit() {}, disconnect() {} });';
       if (!id.startsWith('\0update-screen:')) return null;
       const name = id.slice('\0update-screen:'.length);
-      if (name === 'RoomLobby') return `import React from 'react'; export default function RoomLobby(props) {
-        return React.createElement('main', { 'data-current-screen': 'lobby' },
+      if (name === 'FriendsScreen') return `import React from 'react'; export default function RoomLobby(props) {
+        return React.createElement('main', { 'data-current-screen': 'friends' },
           props.onEntrarNaConta ? React.createElement('button', { onClick: props.onEntrarNaConta }, 'Entrar na conta') : null);
       }`;
       if (name === 'StreamRoom') return `import React from 'react'; export default function StreamRoom() {
@@ -88,10 +88,10 @@ function banner() { return renderer.root.findByProps({ 'aria-label': 'Atualizaç
 
 for (const loggedIn of [false, true]) {
   for (const room of [false, true]) {
-    test(`the real update banner remains available for ${loggedIn ? 'authenticated' : 'guest'} ${!loggedIn ? 'login' : room ? 'stream' : 'lobby'} without changing saved data`, async () => {
+    test(`the real update banner remains available for ${loggedIn ? 'authenticated' : 'guest'} ${!loggedIn ? 'login' : 'friends'} without changing saved data`, async () => {
       const h = prepare({ loggedIn, room });
       await mount();
-      assert.equal(renderer.root.findByProps({ 'data-current-screen': !loggedIn ? 'login' : room ? 'stream' : 'lobby' }).type, 'main');
+      assert.equal(renderer.root.findByProps({ 'data-current-screen': !loggedIn ? 'login' : 'friends' }).type, 'main');
       assert.equal(banner().findByType('button').children.join(''), 'Baixar atualização');
       assert.deepEqual(h.calls, { download: 0, install: 0, check: 0, snapshot: 1 });
       await act(async () => h.emit({ status: 'downloaded', version: '9.8.7' }));

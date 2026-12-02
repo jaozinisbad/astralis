@@ -14,7 +14,6 @@ const { socketsPorUsuario } = require('./presenca');
 const recuperacaoRoutes = require('./routes/recuperacao');
 const eventosConta = require('./eventosConta');
 const { createSocketAuthMiddleware } = require('./socketAuth');
-const { createStreamRoomManager, registerStreamRoomEvents } = require('./streamRooms');
 const { createRoomIceConfiguration } = require('./iceConfig');
 const { createDirectCallManager, isDirectChannel } = require('./directCalls');
 
@@ -30,7 +29,6 @@ const io = new Server(server, {
   cors: { origin: '*' },
   maxHttpBufferSize: 8e6,
 });
-const streamRoomManager = createStreamRoomManager();
 const directCallManager = createDirectCallManager({
   io,
   areFriends: saoAmigos,
@@ -182,13 +180,13 @@ io.on('connection', (socket) => {
     socket.disconnect(true);
     return;
   }
-  registerStreamRoomEvents({ socket, io, manager: streamRoomManager });
+  directCallManager.register(socket);
 
   const jaEstavaOnline = socketsPorUsuario.has(socket.usuario.id);
   if (!socketsPorUsuario.has(socket.usuario.id)) socketsPorUsuario.set(socket.usuario.id, new Set());
   socketsPorUsuario.get(socket.usuario.id).add(socket.id);
   if (!jaEstavaOnline) void avisarAmigos(socket.usuario.id, 'amigo-online');
-  directCallManager.register(socket);
+
 
   // Entrar na "sala" de um canal de texto para receber as mensagens dele.
   socket.on('entrar-canal', asyncSocket(async (canalId) => {
@@ -254,14 +252,23 @@ io.on('connection', (socket) => {
       if (!result.ok) socket.emit('voz:erro', result);
       return;
     }
-    if (!Number.isSafeInteger(Number(canalId)) || Number(canalId) < 1) return;
-    const canal = await servidorDoCanal(canalId);
-    if (!canal || !(await ehMembro(canal.servidor_id, socket.usuario.id))) return;
-
-    // Carrega o perfil antes de reservar o contexto de voz. Depois disso não há
-    // await entre a checagem e a entrada: outra aba não pode ocupar o mesmo usuário.
-    const usuario = await get('SELECT id, nome, avatar_cor, avatar_url FROM usuarios WHERE id = ?', socket.usuario.id);
-    if (!usuario || socket.connected === false) return;
+    function recusar(error) {
+      const result = { ok: false, error };
+      socket.emit('voz:erro', result);
+      if (typeof callback === 'function') callback(result);
+    }
+    if (!Number.isSafeInteger(Number(canalId)) || Number(canalId) < 1) return recusar('Canal de voz inválido.');
+    let usuario;
+    try {
+      const canal = await servidorDoCanal(canalId);
+      if (!canal || !(await ehMembro(canal.servidor_id, socket.usuario.id))) return recusar('Canal de voz indisponível.');
+      usuario = await get('SELECT id, nome, avatar_cor, avatar_url FROM usuarios WHERE id = ?', socket.usuario.id);
+    } catch (error) {
+      console.error('Erro ao entrar no canal de voz:', error);
+      return recusar('Falha ao consultar o canal de voz. Tente novamente.');
+    }
+    if (socket.connected === false) return;
+    if (!usuario) return recusar('Perfil indisponível.');
     const outraAbaEmVoz = [...io.sockets.sockets.values()].some((item) => (
       item.id !== socket.id && Number(item.usuario?.id) === Number(socket.usuario.id) && item.canalVozAtual
     ));
@@ -391,6 +398,10 @@ io.on('connection', (socket) => {
     return Boolean(alvo && alvo.canalVozAtual === socket.canalVozAtual);
   }
 
+  socket.on('voz:assistindo', (dados) => {
+    if (typeof dados?.assistindo !== 'boolean' || !alvoNaMesmaCall(dados.para)) return;
+    io.to(dados.para).emit('voz:assistindo', { de: socket.id, assistindo: dados.assistindo });
+  });
   socket.on('webrtc-oferta', (dados) => {
     const { para, oferta } = dados || {};
     if (!alvoNaMesmaCall(para)) return;
